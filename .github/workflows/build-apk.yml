@@ -21,19 +21,27 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Ensure Android SDK permissions, licenses & API 37
+      - name: Setup Android SDK & API 37
         run: |
           SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          echo "Using SDK_ROOT=$SDK_ROOT"
-          if [ -n "$SDK_ROOT" ] && [ ! -w "$SDK_ROOT" ]; then
+          echo "SDK_ROOT=$SDK_ROOT"
+          if [ -z "$SDK_ROOT" ]; then
+            echo "ERROR: ANDROID_HOME / ANDROID_SDK_ROOT is not set"
+            exit 1
+          fi
+          if [ ! -w "$SDK_ROOT" ]; then
             sudo chown -R "$(whoami)" "$SDK_ROOT"
           fi
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platform-tools" "build-tools;37.0.0" || true
-          sdkmanager "platforms;android-37" || sdkmanager "platforms;android-37.0" || true
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+          fi
+          echo "Using sdkmanager: $SDKMANAGER"
+          mkdir -p "$SDK_ROOT/licenses"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "platform-tools" "build-tools;37.0.0" "platforms;android-37.0" || \
+            "$SDKMANAGER" --install "platform-tools" "build-tools;37.0.0" "platforms;android-37" || true
+          ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools" "$SDK_ROOT/licenses"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -59,8 +67,8 @@ jobs:
             --no-daemon \
             --no-configuration-cache \
             --max-workers=2 \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
-            --stacktrace
+            --console=plain \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
