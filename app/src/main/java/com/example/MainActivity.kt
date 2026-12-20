@@ -4,13 +4,18 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,6 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -52,6 +58,7 @@ import com.example.viewmodel.AppScreen
 import com.example.viewmodel.BottomTab
 import com.example.viewmodel.SchoolViewModel
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.auth
 
 class MainActivity : ComponentActivity() {
@@ -62,18 +69,44 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MyApplicationTheme {
-                val authUser by remember { Firebase.auth.authStateFlow() }
-                    .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
-
-                if (authUser == null) {
-                    AuthScreen(onAuthSuccess = {})
+                val isFirebaseReady = remember {
+                    FirebaseApp.getApps(this@MainActivity).isNotEmpty()
+                }
+                if (!isFirebaseReady) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        contentAlignment = androidx.compose.ui.Alignment.Center
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "Firebase कॉन्फिगरेशन आढळले नाही",
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                            Text(
+                                text = "APK तयार करताना app/google-services.json फाईल किंवा GitHub Secret (GOOGLE_SERVICES_JSON) जोडलेली नाही. कृपया ती जोडून पुन्हा APK तयार करा.",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
                 } else {
-                    val user = authUser!!
-                    key(user.uid) {
-                        AuthenticatedSchoolApp(
-                            uid = user.uid,
-                            userEmail = user.email.orEmpty()
-                        )
+                    val authUser by remember { Firebase.auth.authStateFlow() }
+                        .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+
+                    if (authUser == null) {
+                        AuthScreen(onAuthSuccess = {})
+                    } else {
+                        val user = authUser!!
+                        key(user.uid) {
+                            AuthenticatedSchoolApp(
+                                uid = user.uid,
+                                userEmail = user.email.orEmpty()
+                            )
+                        }
                     }
                 }
             }
