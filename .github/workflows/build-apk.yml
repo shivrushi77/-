@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Android APK & Play Console AAB
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  build-apk:
+  build-android:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -46,7 +46,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Restore Firebase google-services.json if provided via Secret
+      - name: Optional Firebase google-services.json (for AI helper features)
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
@@ -56,7 +56,7 @@ jobs:
           elif [ -f app/google-services.json ]; then
             echo "Using repository app/google-services.json."
           else
-            echo "::warning::app/google-services.json not found! Add GOOGLE_SERVICES_JSON secret in GitHub repo settings so Firebase & Google Sign-In work in the built APK."
+            echo "Building in offline-first login-free mode without google-services.json."
           fi
 
       - name: Prepare debug signing keystore
@@ -73,7 +73,31 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Build Debug APK
+      - name: Prepare Play Console release upload keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > /tmp/play-upload-key.jks
+            echo "Using RELEASE_KEYSTORE_BASE64 from GitHub Secrets."
+            echo "STORE_PASS_VAL=${RELEASE_STORE_PASSWORD}" >> "$GITHUB_ENV"
+            echo "KEY_PASS_VAL=${RELEASE_KEY_PASSWORD}" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -v \
+              -keystore /tmp/play-upload-key.jks \
+              -storepass "${RELEASE_STORE_PASSWORD:-PlayUpload123!}" \
+              -alias upload \
+              -keypass "${RELEASE_KEY_PASSWORD:-PlayUpload123!}" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Kanya Shala Sultanpur,OU=Education,O=ZP Buldhana,L=Lonar,ST=Maharashtra,C=IN"
+            echo "::notice::Generated temporary upload keystore for this AAB build. For permanent Play Console updates, save RELEASE_KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD in GitHub Secrets."
+            echo "STORE_PASS_VAL=${RELEASE_STORE_PASSWORD:-PlayUpload123!}" >> "$GITHUB_ENV"
+            echo "KEY_PASS_VAL=${RELEASE_KEY_PASSWORD:-PlayUpload123!}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build Debug APK (for direct phone/tablet testing)
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleDebug \
@@ -83,10 +107,31 @@ jobs:
             --console=plain \
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
 
-      - name: Upload APK Artifact
+      - name: Build Signed Release AAB (for Google Play Console)
+        env:
+          KEYSTORE_PATH: /tmp/play-upload-key.jks
+          STORE_PASSWORD: ${{ env.STORE_PASS_VAL }}
+          KEY_PASSWORD: ${{ env.KEY_PASS_VAL }}
+        run: |
+          ./gradlew :app:bundleRelease \
+            --no-daemon \
+            --no-configuration-cache \
+            --max-workers=2 \
+            --console=plain \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
+
+      - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: KanyaShala-Sultanpur-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Play Console AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KanyaShala-Sultanpur-PlayConsole-AAB
+          path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 30

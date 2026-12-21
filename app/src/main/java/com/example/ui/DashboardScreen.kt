@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,26 +21,24 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Assessment
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Chat
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.FolderCopy
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -48,10 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,13 +60,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.model.PoshanMonthSummary
 import com.example.model.SchoolProfile
-import com.example.model.UserRole
 import com.example.ui.theme.SchoolMaroon
 import com.example.ui.theme.SchoolNavy
-import com.example.ui.theme.SchoolPurple
 import com.example.ui.theme.SchoolRoyalBlue
 import com.example.ui.theme.TileGoldEnd
 import com.example.ui.theme.TileGoldStart
@@ -93,9 +86,14 @@ import com.example.viewmodel.AppScreen
 
 private data class DashboardTileItem(
     val title: String,
+    val subtitle: String = "",
     val icon: ImageVector,
     val startColor: Color,
     val endColor: Color,
+    val borderColor: Color = Color.White.copy(alpha = 0.78f),
+    val iconTint: Color = endColor,
+    val badgeCount: Int = 0,
+    val isOutlinedWhite: Boolean = false,
     val tag: String,
     val onClick: () -> Unit
 )
@@ -103,76 +101,177 @@ private data class DashboardTileItem(
 @Composable
 fun DashboardScreen(
     profile: SchoolProfile,
-    userRole: UserRole,
-    totalStudents: Int,
-    todayPresent: Int,
-    poshanSummary: PoshanMonthSummary,
-    customReportsCount: Int,
-    onSwitchRole: (UserRole) -> Unit,
-    onVerifyAdminPin: (String) -> Boolean,
+    notificationBadgeCount: Int,
     onNavigate: (AppScreen) -> Unit,
-    onOpenQuickOcr: () -> Unit,
+    onOpenStudentDept: () -> Unit,
+    onOpenGeneralRegister: () -> Unit,
+    onOpenPhotosAndOcr: () -> Unit,
     onOpenQuickCertificate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var showAdminPinDialog by remember { mutableStateOf(false) }
-
-    if (showAdminPinDialog) {
-        AdminPinDialog(
-            onDismiss = { showAdminPinDialog = false },
-            onVerify = onVerifyAdminPin
+    // EXACT 3x3 Top Grid matching the user's attached image (Zero Duplicates!)
+    val primaryGrid3x3 = remember(onNavigate, onOpenStudentDept, onOpenGeneralRegister, onOpenPhotosAndOcr) {
+        listOf(
+            // Row 1
+            DashboardTileItem(
+                title = "शाळा व्यवस्थापन",
+                icon = Icons.Default.School,
+                startColor = TileOrangeStart,
+                endColor = TileOrangeEnd,
+                iconTint = Color(0xFF7C2D12),
+                tag = "tile_school_mgmt"
+            ) { onNavigate(AppScreen.SCHOOL_MANAGEMENT) },
+            DashboardTileItem(
+                title = "शिक्षक विभाग",
+                icon = Icons.Default.Groups,
+                startColor = TileSkyStart,
+                endColor = TileSkyEnd,
+                iconTint = Color(0xFF0C4A6E),
+                tag = "tile_teacher_dept"
+            ) { onNavigate(AppScreen.TEACHER_DEPT) },
+            DashboardTileItem(
+                title = "विद्यार्थी विभाग",
+                icon = Icons.Default.Badge,
+                startColor = TileGreenStart,
+                endColor = TileGreenEnd,
+                iconTint = Color(0xFF14532D),
+                tag = "tile_student_dept"
+            ) { onOpenStudentDept() },
+            // Row 2
+            DashboardTileItem(
+                title = "शालेय\nपोषण आहार",
+                icon = Icons.Default.Restaurant,
+                startColor = TileGoldStart,
+                endColor = TileGoldEnd,
+                iconTint = Color(0xFF78350F),
+                tag = "tile_poshan"
+            ) { onNavigate(AppScreen.POSHAN) },
+            DashboardTileItem(
+                title = "दैनिक उपस्थिती",
+                icon = Icons.Default.EventAvailable,
+                startColor = TilePinkStart,
+                endColor = TilePinkEnd,
+                iconTint = Color(0xFF881337),
+                tag = "tile_attendance"
+            ) { onNavigate(AppScreen.ATTENDANCE) },
+            DashboardTileItem(
+                title = "विविध अर्ज\n(ऑनलाईन)",
+                icon = Icons.Default.EditNote,
+                startColor = TileLavenderStart,
+                endColor = TileLavenderEnd,
+                iconTint = Color(0xFF4C1D95),
+                tag = "tile_ai_applications"
+            ) { onNavigate(AppScreen.AI_APPLICATIONS) },
+            // Row 3
+            DashboardTileItem(
+                title = "जनरल रजिस्टर",
+                icon = Icons.Default.FolderCopy,
+                startColor = TileTealStart,
+                endColor = TileTealEnd,
+                iconTint = Color(0xFF0F766E),
+                tag = "tile_general_register"
+            ) { onOpenGeneralRegister() },
+            DashboardTileItem(
+                title = "अहवाल व\nसांख्यिकी",
+                icon = Icons.Default.Assessment,
+                startColor = TileSkyStart,
+                endColor = TileSkyEnd,
+                iconTint = Color(0xFF1E3A8A),
+                tag = "tile_reports_stats"
+            ) { onNavigate(AppScreen.ADMIN_REPORTS) },
+            DashboardTileItem(
+                title = "शालेय फोटो\nव उपक्रम",
+                icon = Icons.Default.PhotoLibrary,
+                startColor = TilePeachStart,
+                endColor = TilePeachEnd,
+                iconTint = Color(0xFF9A3412),
+                tag = "tile_photos_activities"
+            ) { onOpenPhotosAndOcr() }
         )
     }
 
-    val topPrimaryTiles = remember(onNavigate) {
+    // EXACT Row 4 (4 columns matching the attached image)
+    val row4Tiles = remember(onNavigate, onOpenQuickCertificate) {
         listOf(
-            DashboardTileItem("शाळा व्यवस्थापन", Icons.Default.School, TileOrangeStart, TileOrangeEnd, "tile_school_mgmt") {
-                onNavigate(AppScreen.SCHOOL_MANAGEMENT)
-            },
-            DashboardTileItem("शिक्षक विभाग", Icons.Default.Groups, TileSkyStart, TileSkyEnd, "tile_teacher_dept") {
-                onNavigate(AppScreen.TEACHER_DEPT)
-            },
-            DashboardTileItem("विद्यार्थी विभाग", Icons.Default.Badge, TileGreenStart, TileGreenEnd, "tile_student_dept") {
-                onNavigate(AppScreen.SCHOOL_MANAGEMENT)
-            },
-            DashboardTileItem("शालेय पोषण आहार", Icons.Default.Restaurant, TileGoldStart, TileGoldEnd, "tile_poshan") {
-                onNavigate(AppScreen.POSHAN)
-            },
-            DashboardTileItem("दैनिक उपस्थिती", Icons.Default.EventAvailable, TilePinkStart, TilePinkEnd, "tile_attendance") {
-                onNavigate(AppScreen.ATTENDANCE)
-            },
-            DashboardTileItem("विविध अर्ज\n(ऑनलाईन / AI)", Icons.Default.EditNote, TileLavenderStart, TileLavenderEnd, "tile_ai_applications") {
-                onNavigate(AppScreen.AI_APPLICATIONS)
-            }
+            DashboardTileItem(
+                title = "प्रमाणपत्रे\n(ऑटो PDF)",
+                icon = Icons.Default.Description,
+                startColor = TileLavenderStart,
+                endColor = TileLavenderEnd,
+                iconTint = Color(0xFF6B21A8),
+                tag = "tile_certificates"
+            ) { onOpenQuickCertificate() },
+            DashboardTileItem(
+                title = "WhatsApp\nसूचना",
+                icon = Icons.Default.Chat,
+                startColor = TilePinkStart,
+                endColor = TilePinkEnd,
+                iconTint = Color(0xFF16A34A),
+                tag = "tile_whatsapp_msg"
+            ) { onNavigate(AppScreen.ATTENDANCE) },
+            DashboardTileItem(
+                title = "डेटा बॅकअप\n(Google Drive)",
+                icon = Icons.Default.CloudUpload,
+                startColor = TileSkyStart,
+                endColor = TileSkyEnd,
+                iconTint = Color(0xFF0284C7),
+                tag = "tile_backup_sync"
+            ) { onNavigate(AppScreen.BACKUP_SETTINGS) },
+            DashboardTileItem(
+                title = "सूचना व\nदिनविशेष",
+                icon = Icons.Default.Notifications,
+                startColor = TileGoldStart,
+                endColor = TileGoldEnd,
+                iconTint = Color(0xFFB45309),
+                tag = "tile_notices_info"
+            ) { onNavigate(AppScreen.NOTICES_INFO) }
         )
     }
 
-    val secondaryTiles = remember(onNavigate, onOpenQuickOcr, onOpenQuickCertificate) {
+    // EXACT Row 5 (4 outlined feature cards matching the attached image!)
+    val row5Tiles = remember(onNavigate, notificationBadgeCount) {
         listOf(
-            DashboardTileItem("उपस्थिती भत्ता\n(SC / VJNT)", Icons.Default.Payments, TileGoldStart, TileGoldEnd, "tile_bhatta") {
-                onNavigate(AppScreen.BHATTA)
-            },
-            DashboardTileItem("जातवार पटसंख्या\nव अल्पसंख्याक", Icons.Default.TableChart, TileTealStart, TileTealEnd, "tile_jatvar") {
-                onNavigate(AppScreen.JATVAR)
-            },
-            DashboardTileItem("जनरल रजिस्टर", Icons.Default.FolderCopy, TileGreenStart, TileGreenEnd, "tile_general_register") {
-                onNavigate(AppScreen.SCHOOL_MANAGEMENT)
-            },
-            DashboardTileItem("अहवाल व सांख्यिकी", Icons.Default.Assessment, TileSkyStart, TileSkyEnd, "tile_reports_stats") {
-                onNavigate(AppScreen.ADMIN_REPORTS)
-            },
-            DashboardTileItem("फोटो OCR\nव उपक्रम", Icons.Default.DocumentScanner, TilePeachStart, TilePeachEnd, "tile_photo_ocr") {
-                onOpenQuickOcr()
-            },
-            DashboardTileItem("सूचना व\nदिनविशेष", Icons.Default.NotificationsActive, TileLavenderStart, TileLavenderEnd, "tile_notices") {
-                onNavigate(AppScreen.NOTICES_INFO)
-            },
-            DashboardTileItem("प्रमाणपत्रे\n(ऑटो PDF)", Icons.Default.Description, TilePinkStart, TilePinkEnd, "tile_certificates") {
-                onOpenQuickCertificate()
-            },
-            DashboardTileItem("डेटा बॅकअप\nव ऑटो सिंक", Icons.Default.Backup, TileSkyStart, TileSkyEnd, "tile_backup_sync") {
-                onNavigate(AppScreen.BACKUP_SETTINGS)
-            }
+            DashboardTileItem(
+                title = "दैनिक\nसुविचार",
+                icon = Icons.Default.AutoStories,
+                startColor = Color(0xFFFFF1F2),
+                endColor = Color(0xFFFFE4E6),
+                borderColor = Color(0xFFE11D48),
+                iconTint = Color(0xFF1D4ED8),
+                isOutlinedWhite = true,
+                tag = "tile_daily_suvichar"
+            ) { onNavigate(AppScreen.DAILY_SUVICHAR) },
+            DashboardTileItem(
+                title = "दिनविशेष\n(आजचा दिवस)",
+                icon = Icons.Default.CalendarMonth,
+                startColor = Color(0xFFF5F3FF),
+                endColor = Color(0xFFEDE9FE),
+                borderColor = Color(0xFF7C3AED),
+                iconTint = Color(0xFFDC2626),
+                isOutlinedWhite = true,
+                tag = "tile_dinvishesh"
+            ) { onNavigate(AppScreen.DINVISHESH) },
+            DashboardTileItem(
+                title = "वाढदिवस\n(शिक्षक / विद्यार्थी)",
+                icon = Icons.Default.Cake,
+                startColor = Color(0xFFFFFBEB),
+                endColor = Color(0xFFFEF3C7),
+                borderColor = Color(0xFFD97706),
+                iconTint = Color(0xFFDB2777),
+                isOutlinedWhite = true,
+                tag = "tile_birthdays"
+            ) { onNavigate(AppScreen.BIRTHDAYS) },
+            DashboardTileItem(
+                title = "स्वयंचलित सूचना\n(वाढदिवस/दिनविशेष)",
+                icon = Icons.Default.NotificationsActive,
+                startColor = Color(0xFFFFFBEB),
+                endColor = Color(0xFFFEF08A),
+                borderColor = Color(0xFFCA8A04),
+                iconTint = Color(0xFFD97706),
+                badgeCount = notificationBadgeCount.coerceAtLeast(1),
+                isOutlinedWhite = true,
+                tag = "tile_auto_notifications"
+            ) { onNavigate(AppScreen.AUTO_NOTIFICATIONS) }
         )
     }
 
@@ -181,319 +280,188 @@ fun DashboardScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFFFDF2F8), Color(0xFFF1F5F9), Color(0xFFE0F2FE))
+                    listOf(Color(0xFFFCE7F3), Color(0xFFF8FAFC), Color(0xFFE0F2FE))
                 )
             ),
-        contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        // 1. Top Header matching PNG
+        // 1. Exact Top Header + Banner matching the image (NO Login Bar!)
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = profile.schoolName,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = SchoolMaroon,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "UDISE : ${profile.udise} • ता. ${profile.taluka}, जि. ${profile.district}",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold,
-                                color = SchoolNavy
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xFFFFF7ED),
-                            border = BorderStroke(2.dp, SchoolRoyalBlue),
-                            modifier = Modifier.size(54.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.School,
-                                    contentDescription = "शाळा चिन्ह",
-                                    tint = SchoolMaroon,
-                                    modifier = Modifier.size(30.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Illustrated School Banner
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(145.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_school_hero_banner),
-                            contentDescription = "शाळा चित्र",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f))
-                                    )
-                                )
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = SchoolMaroon.copy(alpha = 0.92f)
-                                ) {
-                                    Text(
-                                        text = "शाळा व्यवस्थापन व शैक्षणिक माहिती प्रणाली",
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                                    )
-                                }
-                                CloudSyncPill(isConnected = true) {
-                                    onNavigate(AppScreen.BACKUP_SETTINGS)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 2. Admin Login / Teacher Login Toggle Row
-        item {
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                RoleModeCard(
-                    title = "अ‍ॅडमिन लॉगिन",
-                    subtitle = "(Admin Login)",
-                    icon = Icons.Default.AdminPanelSettings,
-                    isActive = userRole == UserRole.ADMIN,
-                    gradient = Brush.horizontalGradient(listOf(Color(0xFFA21CAF), SchoolPurple)),
-                    testTag = "admin_login_mode_button",
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        if (userRole != UserRole.ADMIN) {
-                            showAdminPinDialog = true
-                        }
-                    }
-                )
-                RoleModeCard(
-                    title = "शिक्षक लॉगिन",
-                    subtitle = "(Teacher Login)",
-                    icon = Icons.Default.Groups,
-                    isActive = userRole == UserRole.TEACHER,
-                    gradient = Brush.horizontalGradient(listOf(Color(0xFF0EA5E9), Color(0xFF1E3A8A))),
-                    testTag = "teacher_login_mode_button",
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        onSwitchRole(UserRole.TEACHER)
-                    }
-                )
-            }
-        }
-
-        // 3. Live Intercommunication Strip
-        item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    MiniLiveStat("नोंदणी पट", "$totalStudents", Color(0xFF1D4ED8))
-                    MiniLiveStat("आज हजर", "$todayPresent", Color(0xFF15803D))
-                    MiniLiveStat("तांदूळ शिल्लक", "${String.format(java.util.Locale.US, "%.1f", poshanSummary.remRice)} kg", Color(0xFFB45309))
-                    MiniLiveStat("कस्टम अहवाल", "$customReportsCount", Color(0xFF7E22CE))
-                }
-            }
-        }
-
-        // 4. Primary Colorful 3-Column Feature Grid (Matches PNG)
-        item {
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val cols = if (maxWidth >= 600.dp) 6 else 3
-                val rows = topPrimaryTiles.chunked(cols)
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    rows.forEach { rowItems ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            rowItems.forEach { tile ->
-                                GradientDashboardTile(
-                                    item = tile,
-                                    heightDp = 104,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            repeat(cols - rowItems.size) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 5. Secondary 4-Column Feature Grid (Matches PNG)
-        item {
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val cols = if (maxWidth >= 600.dp) 4 else 4
-                val rows = secondaryTiles.chunked(cols)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    rows.forEach { rowItems ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            rowItems.forEach { tile ->
-                                GradientDashboardTile(
-                                    item = tile,
-                                    heightDp = 92,
-                                    compact = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 6. AI Quick Banner (Voice & Report Builder)
-        item {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = SchoolNavy),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onNavigate(AppScreen.AI_APPLICATIONS) }
-                    .testTag("ai_quick_banner")
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color(0xFFFACC15),
-                        modifier = Modifier.size(46.dp)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = SchoolNavy)
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "एआय (AI) स्मार्ट सहाय्यक व नवीन अहवाल",
-                            style = MaterialTheme.typography.titleSmall,
+                            text = profile.schoolName.removePrefix("जिल्हा परिषद मराठी प्राथमिक ").ifBlank { profile.schoolName },
+                            style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color.White
+                            color = SchoolMaroon,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "बोलून विद्यार्थी नोंदवा, फोटोवरून रजिस्टर स्कॅन करा, मराठी अर्ज व कस्टम अहवाल तयार करा.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.85f)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RoleModeCard(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    isActive: Boolean,
-    gradient: Brush,
-    testTag: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        border = if (isActive) BorderStroke(2.5.dp, Color(0xFFFACC15)) else null,
-        shadowElevation = if (isActive) 6.dp else 2.dp,
-        modifier = modifier
-            .height(62.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .testTag(testTag)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(gradient)
-                .padding(horizontal = 10.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(icon, contentDescription = title, tint = Color.White, modifier = Modifier.size(26.dp))
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = title,
+                            text = "UDISE : ${profile.udise}",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                            maxLines = 1
+                            color = SchoolNavy
                         )
-                        if (isActive) {
-                            Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "ता. ${profile.taluka}, जि. ${profile.district} (महाराष्ट्र)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = SchoolNavy
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.White,
+                        border = BorderStroke(2.dp, SchoolRoyalBlue),
+                        shadowElevation = 3.dp,
+                        modifier = Modifier.size(56.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                Icons.Default.CheckCircle,
-                                contentDescription = "सक्रिय",
-                                tint = Color(0xFFFACC15),
-                                modifier = Modifier.size(14.dp)
+                                imageVector = Icons.Default.MenuBook,
+                                contentDescription = "शाळा लोगो",
+                                tint = Color(0xFFEA580C),
+                                modifier = Modifier.size(30.dp)
                             )
                         }
                     }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // School Hero Banner + Maroon Pill overlapping bottom
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 14.dp)
+                            .height(148.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_school_hero_banner),
+                            contentDescription = "कन्या शाळा सुलतानपूर",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = SchoolMaroon,
+                        border = BorderStroke(1.5.dp, Color(0xFFFDE68A)),
+                        shadowElevation = 4.dp,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                    ) {
+                        Text(
+                            text = "शाळा व्यवस्थापन व शैक्षणिक माहिती प्रणाली",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2. Primary 3x3 Colorful Tile Grid (Exact match to image!)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                primaryGrid3x3.chunked(3).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowItems.forEach { item ->
+                            PastelDashboardTile(
+                                item = item,
+                                heightDp = 96,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Row 4: 4-Column Quick Action Row
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                row4Tiles.forEach { item ->
+                    PastelDashboardTile(
+                        item = item,
+                        heightDp = 92,
+                        compact = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // 4. Row 5: 4-Column Daily Features Row (Suvichar, Dinvishesh, Birthdays, Auto Notifications!)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                row5Tiles.forEach { item ->
+                    PastelDashboardTile(
+                        item = item,
+                        heightDp = 96,
+                        compact = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // 5. Bottom Decorative Strip matching the image
+        item {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFFECFCCB),
+                border = BorderStroke(1.dp, Color(0xFF84CC16).copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.88f)
+                        text = "📖 मुलगी वाचवा • मुलगी शिकवा",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF14532D)
+                    )
+                    Text(
+                        text = "प्रगत शैक्षणिक महाराष्ट्र ☀️",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF9A3412)
                     )
                 }
             }
@@ -502,19 +470,19 @@ private fun RoleModeCard(
 }
 
 @Composable
-private fun GradientDashboardTile(
+private fun PastelDashboardTile(
     item: DashboardTileItem,
     heightDp: Int,
     compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        shadowElevation = 3.dp,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
+        shape = RoundedCornerShape(15.dp),
+        border = BorderStroke(if (item.isOutlinedWhite) 1.8.dp else 1.dp, item.borderColor),
+        shadowElevation = if (item.isOutlinedWhite) 2.dp else 3.dp,
         modifier = modifier
             .height(heightDp.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(15.dp))
             .clickable(onClick = item.onClick)
             .testTag(item.tag)
     ) {
@@ -523,58 +491,70 @@ private fun GradientDashboardTile(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(item.startColor.copy(alpha = 0.28f), item.endColor.copy(alpha = 0.92f))
+                        if (item.isOutlinedWhite) {
+                            listOf(Color.White, item.endColor)
+                        } else {
+                            listOf(item.startColor.copy(alpha = 0.35f), item.endColor.copy(alpha = 0.90f))
+                        }
                     )
                 )
-                .padding(horizontal = 6.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center
+                .padding(horizontal = 4.dp, vertical = 6.dp)
         ) {
             Column(
+                modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.92f),
-                    modifier = Modifier.size(if (compact) 36.dp else 44.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.title,
-                            tint = item.endColor,
-                            modifier = Modifier.size(if (compact) 20.dp else 25.dp)
-                        )
+                Box(contentAlignment = Alignment.TopEnd) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (item.isOutlinedWhite) Color.White else Color.White.copy(alpha = 0.88f),
+                        shadowElevation = 1.dp,
+                        modifier = Modifier.size(if (compact) 36.dp else 44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.title,
+                                tint = item.iconTint,
+                                modifier = Modifier.size(if (compact) 22.dp else 27.dp)
+                            )
+                        }
+                    }
+
+                    if (item.badgeCount > 0) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFFDC2626),
+                            modifier = Modifier
+                                .offset(x = 5.dp, y = (-5).dp)
+                                .size(20.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = if (item.badgeCount > 9) "9+" else item.badgeCount.toString(),
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
                     }
                 }
-                Spacer(modifier = Modifier.height(6.dp))
+
+                Spacer(modifier = Modifier.height(5.dp))
+
                 Text(
                     text = item.title,
-                    style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
+                    fontSize = if (compact) 10.5.sp else 12.sp,
+                    lineHeight = if (compact) 12.5.sp else 14.5.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
+                    color = if (item.isOutlinedWhite) Color(0xFF1E293B) else Color(0xFF0F172A),
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun MiniLiveStat(label: String, value: String, accent: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.ExtraBold,
-            color = accent
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }

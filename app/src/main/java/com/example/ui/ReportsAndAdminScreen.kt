@@ -90,7 +90,9 @@ fun ReportsAndAdminScreen(
     onOpenPdf: (File) -> Unit,
     onDownloadPdf: (File) -> Unit,
     onSharePdf: (File) -> Unit,
-    onShowToast: (String) -> Unit
+    onShowToast: (String) -> Unit,
+    onOpenBhatta: () -> Unit = {},
+    onOpenJatvar: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     var showPinDialog by remember { mutableStateOf(false) }
@@ -336,6 +338,30 @@ fun ReportsAndAdminScreen(
                         contentPadding = PaddingValues(12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        item {
+                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEFF6FF)), shape = RoundedCornerShape(16.dp)) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("📊 विशेष शाळा अहवाल व रजिस्टर्स", fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp, color = SchoolNavy)
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            onClick = onOpenBhatta,
+                                            colors = ButtonDefaults.buttonColors(containerColor = SchoolEmerald),
+                                            modifier = Modifier.weight(1f).height(48.dp).testTag("reports_open_bhatta_button")
+                                        ) {
+                                            Text("उपस्थिती भत्ता", maxLines = 1)
+                                        }
+                                        Button(
+                                            onClick = onOpenJatvar,
+                                            colors = ButtonDefaults.buttonColors(containerColor = SchoolTeal),
+                                            modifier = Modifier.weight(1f).height(48.dp).testTag("reports_open_jatvar_button")
+                                        ) {
+                                            Text("जातवार अहवाल", maxLines = 1)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         if (userRole != UserRole.ADMIN) {
                             item {
                                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFAF5FF)), shape = RoundedCornerShape(16.dp)) {

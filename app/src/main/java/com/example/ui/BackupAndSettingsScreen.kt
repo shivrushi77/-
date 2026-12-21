@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.CloudDone
@@ -90,7 +89,7 @@ fun BackupAndSettingsScreen(
     onDownloadSampleSheet: () -> Unit,
     onExportStudentsCsv: () -> Unit,
     onExportPoshanCsv: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -137,27 +136,19 @@ fun BackupAndSettingsScreen(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Cloud Auto-Sync Status Card
+            // Local Offline Auto-Save Status Card (No Login Required)
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFECFDF5)), shape = RoundedCornerShape(16.dp)) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.CloudDone, contentDescription = null, tint = SchoolEmerald)
-                        Text("रिअल-टाइम मल्टी-डिव्हाइस ऑटो-सिंक सक्रिय", fontWeight = FontWeight.ExtraBold, color = SchoolEmerald)
+                        Text("डेटा मोबाईलवर सुरक्षित सेव्ह होतो (लॉगिन आवश्यक नाही)", fontWeight = FontWeight.ExtraBold, color = SchoolEmerald)
                     }
                     Text(
-                        text = "लॉगिन खाते: ${userEmail.ifBlank { "Google खाते" }}\nयाच Google खात्याने दुसऱ्या मोबाईलवर लॉगिन केल्यास विद्यार्थी रजिस्टर, उपस्थिती, पोषण आहार व कस्टम अहवाल आपोआप सिंक होतात.",
+                        text = "सर्व विद्यार्थी, शिक्षक, पोषण आहार, उपस्थिती, भत्ता, जातवार व दिनविशेष नोंदी डिव्हाइसवर स्वयंचलितपणे जतन होतात (डुप्लिकेट डेटा टाळला जातो). सुरक्षिततेसाठी खालील बटनावरून कधीही Google Drive किंवा मोबाईलवर बॅकअप सेव्ह / शेअर करा.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     if (!syncError.isNullOrBlank()) {
                         Text(syncError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
-                    }
-                    OutlinedButton(
-                        onClick = onSignOut,
-                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("sign_out_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Google खात्यातून साइन आऊट करा")
                     }
                 }
             }
@@ -307,9 +298,6 @@ fun BackupAndSettingsScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(rate1to5, { rate1to5 = it }, label = { Text("दर १ ते ५ (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
                         OutlinedTextField(rate6to8, { rate6to8 = it }, label = { Text("दर ६ ते ८ (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
-                    }
-                    if (userRole == UserRole.ADMIN) {
-                        OutlinedTextField(adminPin, { adminPin = it }, label = { Text("अ‍ॅडमिन लॉगिन पिन") }, modifier = Modifier.fillMaxWidth())
                     }
 
                     Text("स्वयंपाकी / मदतनीस माहिती (प्रपत्र-ब व मासिक पत्रकासाठी)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = SchoolSaffron)

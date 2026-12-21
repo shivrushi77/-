@@ -4,46 +4,39 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.core.AuthScreen
-import com.example.core.authStateFlow
 import com.example.core.configureAppCheck
-import com.example.core.signOut
 import com.example.data.AiAssistantRepository
 import com.example.data.SchoolRepository
 import com.example.ui.AiApplicationsScreen
 import com.example.ui.AttendanceScreen
+import com.example.ui.AutoNotificationsScreen
 import com.example.ui.BackupAndSettingsScreen
 import com.example.ui.BhattaScreen
+import com.example.ui.BirthdaysScreen
 import com.example.ui.CertificatePreviewScreen
+import com.example.ui.ContactScreen
+import com.example.ui.DailySuvicharScreen
 import com.example.ui.DashboardScreen
+import com.example.ui.DinvisheshScreen
 import com.example.ui.DownloadsCenterScreen
 import com.example.ui.JatvarScreen
 import com.example.ui.NoticesInfoScreen
@@ -57,80 +50,37 @@ import com.example.ui.theme.MyApplicationTheme
 import com.example.viewmodel.AppScreen
 import com.example.viewmodel.BottomTab
 import com.example.viewmodel.SchoolViewModel
-import com.google.firebase.Firebase
-import com.google.firebase.FirebaseApp
-import com.google.firebase.auth.auth
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
-        configureAppCheck(this, intent)
+        try {
+            configureAppCheck(this, intent)
+        } catch (_: Exception) {
+            // Optional AI App Check must never block offline-first startup
+        }
         super.onCreate(savedInstanceState)
 
         setContent {
             MyApplicationTheme {
-                val isFirebaseReady = remember {
-                    FirebaseApp.getApps(this@MainActivity).isNotEmpty()
-                }
-                if (!isFirebaseReady) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        contentAlignment = androidx.compose.ui.Alignment.Center
-                    ) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = "Firebase कॉन्फिगरेशन आढळले नाही",
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                            Text(
-                                text = "APK तयार करताना app/google-services.json फाईल किंवा GitHub Secret (GOOGLE_SERVICES_JSON) जोडलेली नाही. कृपया ती जोडून पुन्हा APK तयार करा.",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                    }
-                } else {
-                    val authUser by remember { Firebase.auth.authStateFlow() }
-                        .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
-
-                    if (authUser == null) {
-                        AuthScreen(onAuthSuccess = {})
-                    } else {
-                        val user = authUser!!
-                        key(user.uid) {
-                            AuthenticatedSchoolApp(
-                                uid = user.uid,
-                                userEmail = user.email.orEmpty()
-                            )
-                        }
-                    }
-                }
+                SchoolMainApp()
             }
         }
     }
 }
 
 @Composable
-private fun AuthenticatedSchoolApp(
-    uid: String,
-    userEmail: String
-) {
+private fun SchoolMainApp() {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
 
     val vm: SchoolViewModel = viewModel(
-        key = uid,
+        key = "local_school_app",
         factory = viewModelFactory {
             initializer {
                 SchoolViewModel(
                     repository = SchoolRepository(context),
                     aiRepository = AiAssistantRepository(),
-                    currentUserId = uid,
+                    currentUserId = "local",
                     appContext = context.applicationContext
                 )
             }
@@ -165,6 +115,14 @@ private fun AuthenticatedSchoolApp(
     val teachers by vm.teachers.collectAsStateWithLifecycle()
     val bhattaRegisters by vm.bhattaRegisters.collectAsStateWithLifecycle()
     val jatvarReports by vm.jatvarReports.collectAsStateWithLifecycle()
+    val suvicharList by vm.suvicharList.collectAsStateWithLifecycle()
+    val dinvisheshList by vm.dinvisheshList.collectAsStateWithLifecycle()
+    val notificationSettings by vm.notificationSettings.collectAsStateWithLifecycle()
+    val birthdays by vm.birthdays.collectAsStateWithLifecycle()
+    val todayBirthdays by vm.todayBirthdays.collectAsStateWithLifecycle()
+    val todayDinvishesh by vm.todayDinvishesh.collectAsStateWithLifecycle()
+    val todaySuvichar by vm.todaySuvichar.collectAsStateWithLifecycle()
+    val notificationBadgeCount by vm.notificationBadgeCount.collectAsStateWithLifecycle()
     val downloadedPdfs by vm.downloadedPdfs.collectAsStateWithLifecycle()
     val toastMessage by vm.toastMessage.collectAsStateWithLifecycle()
     val syncError by vm.syncError.collectAsStateWithLifecycle()
@@ -186,18 +144,10 @@ private fun AuthenticatedSchoolApp(
     val currentPoshanMonthData = remember(poshanMonths, currentPoshanKey, profile, poshanConfig) {
         vm.ensurePoshanMonth(currentPoshanKey)
     }
-    val currentPoshanSummary = remember(currentPoshanMonthData, poshanConfig, profile) {
-        vm.computeMonthSummary(currentPoshanKey)
-    }
-
-    val todayAttendancePresent = remember(attendanceMap, attendanceDateIso, students) {
-        attendanceMap[attendanceDateIso]?.presentCount
-            ?: students.count { it.leaveDate.isBlank() }
-    }
 
     val showBottomBar = currentScreen == AppScreen.DASHBOARD ||
         currentScreen == AppScreen.NOTICES_INFO ||
-        currentScreen == AppScreen.AI_APPLICATIONS ||
+        currentScreen == AppScreen.CONTACT ||
         currentScreen == AppScreen.BACKUP_SETTINGS
 
     Scaffold(
@@ -232,18 +182,22 @@ private fun AuthenticatedSchoolApp(
                 currentScreen == AppScreen.DASHBOARD -> {
                     DashboardScreen(
                         profile = profile,
-                        userRole = userRole,
-                        totalStudents = students.size,
-                        todayPresent = todayAttendancePresent,
-                        poshanSummary = currentPoshanSummary,
-                        customReportsCount = customReports.size,
-                        onSwitchRole = { vm.setRole(it) },
-                        onVerifyAdminPin = { vm.verifyAdminPin(it) },
+                        notificationBadgeCount = notificationBadgeCount,
                         onNavigate = { target ->
                             schoolMgmtInitialSubTab = 0
                             vm.navigateTo(target)
                         },
-                        onOpenQuickOcr = {
+                        onOpenStudentDept = {
+                            schoolMgmtInitialSubTab = 1
+                            vm.clearEditingStudent()
+                            vm.navigateTo(AppScreen.SCHOOL_MANAGEMENT)
+                        },
+                        onOpenGeneralRegister = {
+                            schoolMgmtInitialSubTab = 0
+                            vm.clearEditingStudent()
+                            vm.navigateTo(AppScreen.SCHOOL_MANAGEMENT)
+                        },
+                        onOpenPhotosAndOcr = {
                             schoolMgmtInitialSubTab = 2
                             vm.clearEditingStudent()
                             vm.navigateTo(AppScreen.SCHOOL_MANAGEMENT)
@@ -253,6 +207,7 @@ private fun AuthenticatedSchoolApp(
                             if (firstId != null) {
                                 vm.openCertificatePreview(listOf(firstId), "lc")
                             } else {
+                                schoolMgmtInitialSubTab = 0
                                 vm.navigateTo(AppScreen.SCHOOL_MANAGEMENT)
                             }
                         }
@@ -314,6 +269,9 @@ private fun AuthenticatedSchoolApp(
                 }
 
                 currentScreen == AppScreen.POSHAN -> {
+                    val currentPoshanSummary = remember(currentPoshanMonthData, poshanConfig, profile) {
+                        vm.computeMonthSummary(currentPoshanKey)
+                    }
                     PoshanScreen(
                         profile = profile,
                         userRole = userRole,
@@ -461,14 +419,16 @@ private fun AuthenticatedSchoolApp(
                         onOpenPdf = { vm.openPdf(it) },
                         onDownloadPdf = { vm.downloadAndSavePdf(it) },
                         onSharePdf = { vm.sharePdf(it) },
-                        onShowToast = { vm.showToast(it) }
+                        onShowToast = { vm.showToast(it) },
+                        onOpenBhatta = { vm.navigateTo(AppScreen.BHATTA) },
+                        onOpenJatvar = { vm.navigateTo(AppScreen.JATVAR) }
                     )
                 }
 
                 currentScreen == AppScreen.BACKUP_SETTINGS -> {
                     BackupAndSettingsScreen(
                         profile = profile,
-                        userEmail = userEmail,
+                        userEmail = "",
                         userRole = userRole,
                         syncError = syncError,
                         importLoading = importLoading,
@@ -479,13 +439,7 @@ private fun AuthenticatedSchoolApp(
                         onImportFromUrlOrText = { raw -> vm.importFromSheetUrlOrText(raw) },
                         onDownloadSampleSheet = { vm.downloadSampleRegisterCsv() },
                         onExportStudentsCsv = { vm.exportStudentsCsvAndShare() },
-                        onExportPoshanCsv = { vm.exportPoshanCsvAndShare() },
-                        onSignOut = {
-                            signOut(
-                                credentialManager = credentialManager,
-                                scope = scope
-                            )
-                        }
+                        onExportPoshanCsv = { vm.exportPoshanCsvAndShare() }
                     )
                 }
 
@@ -497,6 +451,55 @@ private fun AuthenticatedSchoolApp(
                         onBack = { vm.navigateTo(AppScreen.DASHBOARD) },
                         onSaveNotice = { vm.saveNotice(it) },
                         onDeleteNotice = { vm.deleteNotice(it) }
+                    )
+                }
+
+                currentScreen == AppScreen.DAILY_SUVICHAR -> {
+                    DailySuvicharScreen(
+                        profile = profile,
+                        suvicharList = suvicharList,
+                        onBack = { vm.navigateTo(AppScreen.DASHBOARD) },
+                        onAddSuvichar = { vm.saveSuvichar(it) },
+                        onDeleteSuvichar = { vm.deleteSuvichar(it) }
+                    )
+                }
+
+                currentScreen == AppScreen.DINVISHESH -> {
+                    DinvisheshScreen(
+                        profile = profile,
+                        dinvisheshList = dinvisheshList,
+                        onBack = { vm.navigateTo(AppScreen.DASHBOARD) },
+                        onAddDinvishesh = { vm.saveDinvishesh(it) },
+                        onDeleteDinvishesh = { vm.deleteDinvishesh(it) }
+                    )
+                }
+
+                currentScreen == AppScreen.BIRTHDAYS -> {
+                    BirthdaysScreen(
+                        profile = profile,
+                        birthdays = birthdays,
+                        onBack = { vm.navigateTo(AppScreen.DASHBOARD) },
+                        onShowToast = { vm.showToast(it) }
+                    )
+                }
+
+                currentScreen == AppScreen.AUTO_NOTIFICATIONS -> {
+                    AutoNotificationsScreen(
+                        profile = profile,
+                        settings = notificationSettings,
+                        todayBirthdays = todayBirthdays,
+                        todayDinvishesh = todayDinvishesh,
+                        todaySuvichar = todaySuvichar,
+                        onBack = { vm.navigateTo(AppScreen.DASHBOARD) },
+                        onSaveSettings = { vm.saveNotificationSettings(it) },
+                        onShowToast = { vm.showToast(it) }
+                    )
+                }
+
+                currentScreen == AppScreen.CONTACT -> {
+                    ContactScreen(
+                        profile = profile,
+                        onBack = { vm.navigateTo(AppScreen.DASHBOARD) }
                     )
                 }
             }

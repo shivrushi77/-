@@ -12,6 +12,8 @@ import com.example.data.ParsedTabularSheet
 import com.example.data.SchoolRepository
 import com.example.data.SheetAndBackupParser
 import com.example.data.SheetImportResult
+import com.example.model.BirthdayEntry
+import com.example.model.BirthdayHelper
 import com.example.model.BhattaRegister
 import com.example.model.COMMON_NORM_KEYS
 import com.example.model.CustomReportColumn
@@ -20,8 +22,10 @@ import com.example.model.DEFAULT_NORMS_1_TO_5
 import com.example.model.DEFAULT_NORMS_6_TO_8
 import com.example.model.DEFAULT_RECIPES
 import com.example.model.DailyAttendance
+import com.example.model.DinvisheshItem
 import com.example.model.DownloadedPdfRecord
 import com.example.model.JatvarReport
+import com.example.model.NotificationSettings
 import com.example.model.POSHAN_ITEMS
 import com.example.model.PULSE_NORM_KEYS
 import com.example.model.PoshanConfig
@@ -34,12 +38,13 @@ import com.example.model.SavedApplication
 import com.example.model.SchoolNotice
 import com.example.model.SchoolProfile
 import com.example.model.StudentRecord
+import com.example.model.SuvicharItem
 import com.example.model.TeacherRecord
 import com.example.model.UserRole
+import com.example.notifications.SchoolNotificationHelper
 import com.example.pdf.FileExportHelper
 import com.example.pdf.PdfGenerator
 import com.example.pdf.RegisterExportEngine
-import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,6 +52,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -66,14 +73,19 @@ enum class AppScreen {
     AI_APPLICATIONS,
     ADMIN_REPORTS,
     BACKUP_SETTINGS,
-    NOTICES_INFO
+    NOTICES_INFO,
+    DAILY_SUVICHAR,
+    DINVISHESH,
+    BIRTHDAYS,
+    AUTO_NOTIFICATIONS,
+    CONTACT
 }
 
 enum class BottomTab(val label: String) {
     HOME("मुखपृष्ठ"),
     INFO("माहिती"),
-    DOWNLOADS("डाऊनलोड"),
-    AI_HELP("एआय मदत"),
+    DOWNLOADS("डाउनलोड"),
+    CONTACT("संपर्क"),
     SETTINGS("सेटिंग्ज")
 }
 
@@ -92,7 +104,7 @@ class SchoolViewModel(
     private val _activeBottomTab = MutableStateFlow(BottomTab.HOME)
     val activeBottomTab: StateFlow<BottomTab> = _activeBottomTab.asStateFlow()
 
-    private val _userRole = MutableStateFlow(UserRole.TEACHER)
+    private val _userRole = MutableStateFlow(UserRole.ADMIN)
     val userRole: StateFlow<UserRole> = _userRole.asStateFlow()
 
     private val _toastMessage = MutableStateFlow<String?>(null)
@@ -145,6 +157,34 @@ class SchoolViewModel(
     val jatvarReports: StateFlow<List<JatvarReport>> = repository.observeJatvarReports(currentUserId)
         .catch { e -> handleStreamFailure(e, "जातवार अहवाल") }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val suvicharList: StateFlow<List<SuvicharItem>> = repository.suvicharList
+    val dinvisheshList: StateFlow<List<DinvisheshItem>> = repository.dinvisheshList
+    val notificationSettings: StateFlow<NotificationSettings> = repository.notificationSettings
+
+    val birthdays: StateFlow<List<BirthdayEntry>> = combine(students, teachers) { sList, tList ->
+        BirthdayHelper.collectAllBirthdays(sList, tList)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val todayBirthdays: StateFlow<List<BirthdayEntry>> = birthdays
+        .map { list -> list.filter { it.isToday } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val todayDinvishesh: StateFlow<List<DinvisheshItem>> = dinvisheshList
+        .map { list -> BirthdayHelper.getTodayDinvishesh(list) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val todaySuvichar: StateFlow<SuvicharItem> = suvicharList
+        .map { list -> BirthdayHelper.getTodaySuvichar(list) }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            BirthdayHelper.getTodaySuvichar(suvicharList.value)
+        )
+
+    val notificationBadgeCount: StateFlow<Int> = combine(todayBirthdays, todayDinvishesh) { bList, dList ->
+        (bList.size + dList.size).coerceAtLeast(if (bList.isNotEmpty() || dList.isNotEmpty()) 1 else 0)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     // --- Interactive Module Selections ---
     private val _editingStudent = MutableStateFlow<StudentRecord?>(null)
@@ -212,14 +252,16 @@ class SchoolViewModel(
             repository.seedInitialJatvarIfEmpty()
         }
         refreshDownloadedPdfs()
+        try {
+            SchoolNotificationHelper.scheduleDailyAlarm(appContext, repository.notificationSettings.value)
+        } catch (_: Exception) {
+            // Non-blocking on restricted environments
+        }
     }
 
     private fun handleStreamFailure(e: Throwable, section: String) {
-        val firestoreError = generateSequence(e) { it.cause }
-            .filterIsInstance<FirebaseFirestoreException>()
-            .firstOrNull()
-        if (firestoreError == null && e is CancellationException) throw e
-        _syncError.value = "$section सिंक त्रुटी: ${firestoreError?.localizedMessage ?: e.localizedMessage}"
+        if (e is CancellationException) throw e
+        _syncError.value = "$section डेटा त्रुटी: ${e.localizedMessage}"
     }
 
     fun clearToast() {
@@ -236,7 +278,7 @@ class SchoolViewModel(
         _activeBottomTab.value = when (screen) {
             AppScreen.DASHBOARD -> BottomTab.HOME
             AppScreen.NOTICES_INFO -> BottomTab.INFO
-            AppScreen.AI_APPLICATIONS -> BottomTab.AI_HELP
+            AppScreen.CONTACT -> BottomTab.CONTACT
             AppScreen.BACKUP_SETTINGS -> BottomTab.SETTINGS
             else -> BottomTab.HOME
         }
@@ -254,7 +296,7 @@ class SchoolViewModel(
                 refreshDownloadedPdfs()
                 AppScreen.DASHBOARD // Downloads view rendered inside Dashboard shell or tab
             }
-            BottomTab.AI_HELP -> AppScreen.AI_APPLICATIONS
+            BottomTab.CONTACT -> AppScreen.CONTACT
             BottomTab.SETTINGS -> AppScreen.BACKUP_SETTINGS
         }
     }
@@ -1162,6 +1204,43 @@ class SchoolViewModel(
     fun deleteNotice(noticeId: String) {
         viewModelScope.launch {
             if (repository.deleteNotice(noticeId).isSuccess) showToast("सूचना हटवली.")
+        }
+    }
+
+    // --- Daily Suvichar, Dinvishesh & Automated Notifications ---
+    fun saveSuvichar(item: SuvicharItem) {
+        viewModelScope.launch {
+            if (repository.saveSuvichar(item).isSuccess) showToast("सुविचार सेव्ह झाला!")
+        }
+    }
+
+    fun deleteSuvichar(id: String) {
+        viewModelScope.launch {
+            if (repository.deleteSuvichar(id).isSuccess) showToast("सुविचार हटवला.")
+        }
+    }
+
+    fun saveDinvishesh(item: DinvisheshItem) {
+        viewModelScope.launch {
+            if (repository.saveDinvishesh(item).isSuccess) showToast("दिनविशेष सेव्ह झाला!")
+        }
+    }
+
+    fun deleteDinvishesh(id: String) {
+        viewModelScope.launch {
+            if (repository.deleteDinvishesh(id).isSuccess) showToast("दिनविशेष हटवला.")
+        }
+    }
+
+    fun saveNotificationSettings(settings: NotificationSettings) {
+        viewModelScope.launch {
+            if (repository.saveNotificationSettings(settings).isSuccess) {
+                try {
+                    SchoolNotificationHelper.scheduleDailyAlarm(appContext, settings)
+                } catch (_: Exception) {
+                }
+                showToast("स्वयंचलित सूचना सेटिंग्ज सेव्ह झाल्या!")
+            }
         }
     }
 

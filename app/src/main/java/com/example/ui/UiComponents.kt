@@ -26,7 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
@@ -141,29 +141,13 @@ fun SchoolModuleTopBar(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.85f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (userRole == UserRole.ADMIN) Color(0xFFF59E0B) else Color(0xFF10B981)
-                    ) {
-                        Text(
-                            text = if (userRole == UserRole.ADMIN) "अ‍ॅडमिन" else "शिक्षक",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                        )
-                    }
-                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         },
         navigationIcon = {
@@ -199,7 +183,7 @@ fun SchoolBottomNavigationBar(
             BottomTab.HOME to Icons.Default.Home,
             BottomTab.INFO to Icons.Default.Info,
             BottomTab.DOWNLOADS to Icons.Default.Download,
-            BottomTab.AI_HELP to Icons.Default.AutoAwesome,
+            BottomTab.CONTACT to Icons.Default.Call,
             BottomTab.SETTINGS to Icons.Default.Settings
         )
         items.forEach { (tab, icon) ->
